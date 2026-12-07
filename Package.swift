@@ -8,7 +8,7 @@ let package = Package(
     products: [
         .library(name: "MossCore", targets: ["MossCore"]),
         .executable(name: "moss", targets: ["MossCLI"]),
-        .executable(name: "Moss", targets: ["MossApp"]),
+        .executable(name: "MossApp", targets: ["MossApp"]),
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
