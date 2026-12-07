@@ -23,6 +23,7 @@ struct RootView: View {
             }
             if let toast = model.toast { ToastView(toast: toast).padding(.bottom, 74).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
+        .tint(Theme.moss)
         .animation(.easeOut(duration: 0.18), value: model.toast)
         .animation(.easeOut(duration: 0.25), value: model.focusChromeHidden)
         .foregroundStyle(Theme.stone)

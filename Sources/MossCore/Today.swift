@@ -250,7 +250,7 @@ public struct Today: Codable, Sendable {
         var filed: [Filed] = []
         for l in idx.links(from: n.id) where l.status != .dismissed && l.kind != "meeting" {
             if let to = l.to, let e = entities[to] {
-                filed.append(Filed(entityID: e.id, label: "\(e.kind == .person ? "@" : "#")\(e.slug)", origin: l.origin, status: l.status, reason: l.reason))
+                filed.append(Filed(entityID: e.id, label: e.name, origin: l.origin, status: l.status, reason: l.reason))
             }
         }
         let ps = idx.promises(noteID: n.id)

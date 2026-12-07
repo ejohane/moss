@@ -391,8 +391,9 @@ struct CommandBar: View {
             }
             HStack(spacing: 14) {
                 Text("\(kind) >").font(Theme.sans(12, .semibold)).foregroundStyle(Theme.moss).frame(width: 60, alignment: .leading)
-                TextField("type to jot · ? to ask · / for commands", text: $text)
+                TextField("", text: $text, prompt: Text("type to jot · ? to ask · / for commands").foregroundStyle(Theme.bark.opacity(0.75)))
                     .textFieldStyle(.plain)
+                    .tint(Theme.moss)
                     .font(Theme.sans(15))
                     .focused($focused)
                     .onSubmit(submit)
