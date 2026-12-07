@@ -39,6 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if ProcessInfo.processInfo.environment["MOSS_SCREENSHOT_MODE"] != nil {
             window.setFrame(NSRect(x: 80, y: 80, width: 1440, height: 900), display: true)
         }
+        // MOSS_SNAPSHOT=/path.png renders the main window from inside the app (no Screen Recording permission needed),
+        // then quits when MOSS_SNAPSHOT_QUIT=1. Used for screenshot proof and visual regression checks.
+        let env = ProcessInfo.processInfo.environment
+        if let path = env["MOSS_SNAPSHOT"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["MOSS_SNAPSHOT_DELAY"] ?? "") ?? 3)) { [weak self] in
+                if let v = self?.window.contentView { JotPanelController.snapshot(v, to: path) }
+                if env["MOSS_SNAPSHOT_QUIT"] == "1" { NSApp.terminate(nil) }
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

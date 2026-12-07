@@ -14,7 +14,7 @@ enum LibraryRoute: Hashable {
 /// App state. Every change goes through `moss.run` so it is checked, logged and undoable like the CLI.
 @MainActor
 final class AppModel: ObservableObject {
-    nonisolated(unsafe) static let defaults = UserDefaults(suiteName: "com.erikjohansson.Moss") ?? .standard
+    nonisolated(unsafe) static let defaults = UserDefaults.standard
 
     @Published var moss: Moss?
     @Published var mode: Mode = .today
