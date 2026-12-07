@@ -88,7 +88,11 @@ public struct Today: Codable, Sendable {
     }
 
     public static func quote(from n: Note) -> String {
-        let lines = n.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let lines = n.body.split(separator: "\n").map { line -> String in
+            var t = line.trimmingCharacters(in: .whitespaces)
+            for marker in ["- [ ] ", "- [x] ", "[] ", "[ ] ", "- ", "* ", "> "] where t.hasPrefix(marker) { t.removeFirst(marker.count) }
+            return t
+        }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") && !$0.hasPrefix("---") }
         let best = lines.max { $0.count < $1.count } ?? n.title
         return best.count > 220 ? String(best.prefix(217)) + "…" : best
@@ -139,10 +143,17 @@ public struct Today: Codable, Sendable {
             let personIDs = Set(people.compactMap(\.id))
             // last note with these people, before this meeting
             var lastNote: NoteRef?
+            // Prefer what you wrote about the meeting's subject (a project named in its title), then the latest note with these people.
+            var topicIDs = Set(idx.links(from: mt.id).filter { $0.kind == "topic" }.compactMap(\.to))
+            for e in entities.values where e.kind == .topic && mt.title.lowercased().contains(e.name.lowercased()) { topicIDs.insert(e.id) }
+            func usable(_ n: Note) -> Bool {
+                n.id != mt.id && n.created < mt.start && !(n.kind == .meeting && n.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    && !idx.jots(forMeeting: mt.id).contains { $0.id == n.id }
+            }
             var candidates: [Note] = []
-            for pid in personIDs { candidates += idx.notes(linkedTo: pid, limit: 10) }
-            if let ln = candidates.filter({ $0.id != mt.id && $0.created < mt.start && !($0.kind == .meeting && $0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) })
-                .max(by: { $0.created < $1.created }) {
+            for tid in topicIDs { candidates += idx.notes(linkedTo: tid, limit: 10).filter { $0.kind != .jot } }
+            if candidates.filter(usable).isEmpty { for pid in personIDs { candidates += idx.notes(linkedTo: pid, limit: 10) } }
+            if let ln = candidates.filter(usable).max(by: { $0.created < $1.created }) {
                 lastNote = NoteRef(id: ln.id, title: ln.title, path: ln.path, date: ln.created, excerpt: quote(from: ln))
             }
             let names = Set(people.map { $0.name.lowercased() } + people.compactMap { $0.id.flatMap { entities[$0] }.map { $0.slug } })

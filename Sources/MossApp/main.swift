@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow!
     var jotPanel: JotPanelController!
     var settingsWindow: NSWindow?
+    lazy var undoManager: MossUndoManager = { let u = MossUndoManager(); u.model = model; return u }()
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { window === self.window ? undoManager : nil }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()

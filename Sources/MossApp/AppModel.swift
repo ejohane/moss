@@ -46,6 +46,12 @@ final class AppModel: ObservableObject {
         var day: Date
     }
 
+    /// The clock. MOSS_NOW pins it (for screenshots and demos); otherwise it's the real time.
+    static var now: Date {
+        if let s = ProcessInfo.processInfo.environment["MOSS_NOW"], let d = Dates.parse(s) { return d }
+        return Date()
+    }
+
     var gardener: Gardener?
     private var minuteTimer: Timer?
     private var watcher: FileWatcher?
@@ -115,7 +121,7 @@ final class AppModel: ObservableObject {
 
     func refresh() {
         guard let moss else { return }
-        today = Today.build(moss)
+        today = Today.build(moss, now: Self.now)
         people = moss.index.entities(kind: .person)
         topics = moss.index.entities(kind: .topic)
         jotCount = moss.index.count(kind: .jot)
