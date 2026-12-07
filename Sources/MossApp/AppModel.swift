@@ -53,20 +53,24 @@ final class AppModel: ObservableObject {
     private var gardenTasks: [String: Task<Void, Never>] = [:]
     let calendar = CalendarSync()
 
+    private var sessionVaultPath: String?
     var vaultPath: String? {
-        get { Self.defaults.string(forKey: "vaultPath") }
-        set { Self.defaults.set(newValue, forKey: "vaultPath") }
+        get { sessionVaultPath ?? Self.defaults.string(forKey: "vaultPath") }
+        set { sessionVaultPath = nil; Self.defaults.set(newValue, forKey: "vaultPath") }
     }
 
     func start() {
+        if let env = ProcessInfo.processInfo.environment["MOSS_VAULT"], !env.isEmpty {
+            open(URL(fileURLWithPath: (env as NSString).expandingTildeInPath), remember: false); return
+        }
         if let path = vaultPath, FileManager.default.fileExists(atPath: path) { open(URL(fileURLWithPath: path)) }
     }
 
-    func open(_ url: URL) {
+    func open(_ url: URL, remember: Bool = true) {
         do {
             let m = try Moss(root: url)
             moss = m
-            vaultPath = url.path
+            if remember { vaultPath = url.path } else { sessionVaultPath = url.path }
             gardener = Gardener(moss: m)
             aiLabel = gardener?.provider?.label ?? "off"
             m.observe { [weak self] _ in Task { @MainActor in self?.scheduleRefresh() } }
