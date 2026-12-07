@@ -6,9 +6,16 @@ public final class Gardener: @unchecked Sendable {
     public let moss: Moss
     public var provider: (any AIProvider)?
 
-    public init(moss: Moss, provider: (any AIProvider)? = nil) {
+    /// Uses the provider the current profile allows (Copilot at work), or none when AI is off.
+    public init(moss: Moss) {
         self.moss = moss
-        self.provider = provider ?? AI.provider(for: moss.config)
+        self.provider = AI.provider(for: moss.config)
+    }
+
+    /// Uses exactly this provider; nil means on-device heuristics only.
+    public init(moss: Moss, provider: (any AIProvider)?) {
+        self.moss = moss
+        self.provider = provider
     }
 
     public enum Job: String, CaseIterable, Sendable { case links, promises, prep, summary, resurface, tidy }

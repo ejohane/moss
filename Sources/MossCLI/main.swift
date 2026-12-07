@@ -188,7 +188,16 @@ struct CLI {
             let outcome = try await moss.run(command, args, ctx)
             var gardenEntries: [ActionEntry] = []
             if garden, !dryRun, command == "jot.create" || command == "note.create", let id = outcome.result.output["id"]?.string {
-                gardenEntries = await Gardener(moss: moss).tend(noteID: id)
+                // Fast on-device filing now; if an AI provider is on, it tends the jot in the background
+                // (a detached `moss garden links`), so capture never waits on a model.
+                gardenEntries = await Gardener(moss: moss, provider: nil).tend(noteID: id)
+                if AI.provider(for: moss.config) != nil, ProcessInfo.processInfo.environment["MOSS_NO_BACKGROUND"] == nil {
+                    let p = Process()
+                    p.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+                    p.arguments = ["--vault", moss.vault.root.path, "--actor", "system", "garden", "links", "--id", id]
+                    p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice; p.standardInput = FileHandle.nullDevice
+                    try? p.run()
+                }
             }
             if json {
                 var out = outcome.result.output
