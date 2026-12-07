@@ -60,10 +60,22 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
-        if let env = ProcessInfo.processInfo.environment["MOSS_VAULT"], !env.isEmpty {
-            open(URL(fileURLWithPath: (env as NSString).expandingTildeInPath), remember: false); return
+        let env = ProcessInfo.processInfo.environment
+        if let v = env["MOSS_VAULT"], !v.isEmpty {
+            open(URL(fileURLWithPath: (v as NSString).expandingTildeInPath), remember: false)
+        } else if let path = vaultPath, FileManager.default.fileExists(atPath: path) { open(URL(fileURLWithPath: path)) }
+        // Test and screenshot hooks: MOSS_START_MODE=today|jot|write, MOSS_OPEN_NOTE=<id or path>, MOSS_ROUTE=people|topics|writing|activity|jots
+        if let m = env["MOSS_START_MODE"].flatMap({ Mode(rawValue: $0.capitalized) }) { mode = m }
+        if let n = env["MOSS_OPEN_NOTE"], let moss, let note = moss.index.note(id: n) ?? moss.index.note(path: n) { openNote(note.id) }
+        switch env["MOSS_ROUTE"] {
+        case "people": route = .people
+        case "topics": route = .topics
+        case "writing": route = .writing
+        case "activity": route = .activity
+        case "jots": route = .jots
+        case let r? where r.hasPrefix("entity:"): route = .entity(String(r.dropFirst(7)))
+        default: break
         }
-        if let path = vaultPath, FileManager.default.fileExists(atPath: path) { open(URL(fileURLWithPath: path)) }
     }
 
     func open(_ url: URL, remember: Bool = true) {
