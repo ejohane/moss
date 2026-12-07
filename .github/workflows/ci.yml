@@ -1,0 +1,32 @@
+name: CI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build
+      - run: swift test
+      - run: python3 script/test_release.py
+      - name: CLI smoke test
+        run: |
+          ./.build/debug/moss --vault "$RUNNER_TEMP/v" --actor cli jot "hello"
+          ./.build/debug/moss --vault "$RUNNER_TEMP/v" today --json
+      - name: Build and validate universal app
+        env:
+          MOSS_UNIVERSAL: '1'
+        run: |
+          bash -n script/*.sh
+          ./script/package_app.sh
+          lipo dist/Moss.app/Contents/MacOS/Moss -verify_arch arm64 x86_64
+          lipo dist/Moss.app/Contents/Helpers/moss -verify_arch arm64 x86_64
+          codesign --verify --deep --strict dist/Moss.app
+      - name: Launch packaged app
+        run: |
+          open -n --env "MOSS_VAULT=$RUNNER_TEMP/launch-vault" dist/Moss.app
+          sleep 5
+          pgrep -x Moss
