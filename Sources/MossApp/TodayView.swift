@@ -1,55 +1,318 @@
 import SwiftUI
 import MossCore
 
-/// One page that answers "what matters right now?" Flat, no cards, sans type. Re-renders every minute.
+/// Today, quiet: the date, today's meetings as a row of cards, then what you wrote today and what you owe.
+/// Almost no words: single-word labels, one typeface in two weights, color only in small icons.
 struct TodayView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let t = model.today {
-                ScrollView(showsIndicators: false) {
+        GeometryReader { geo in
+            ScrollView(showsIndicators: false) {
+                if let t = model.today {
+                    let width = min(1000, geo.size.width - 96)
                     VStack(alignment: .leading, spacing: 0) {
-                        header(t).padding(.bottom, 26)
-                        HStack(alignment: .top, spacing: 72) {
-                            VStack(alignment: .leading, spacing: 26) {
-                                MeetingsSection(today: t)
-                                JotsTodaySection(jots: t.jots)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .layoutPriority(1.65)
-                            VStack(alignment: .leading, spacing: 34) {
-                                if let tidy = t.tidyNote { MossText(text: tidy, size: 13, reason: "Weekly tidy, Sunday night") }
-                                PromisesSection(groups: t.promises)
-                                if !t.inProgress.isEmpty { InProgressSection(items: t.inProgress, meetings: t.meetings) }
-                                if let r = t.resurfaced { ResurfacedSection(r: r) }
-                            }
-                            .frame(maxWidth: 380, alignment: .leading)
-                            .frame(minWidth: 240)
+                        Text(Self.dayTitle(t.date)).font(Theme.sans(28, .medium)).tracking(-0.56)
+                            .padding(.bottom, 28)
+                            .accessibilityIdentifier("today-title")
+                        if !t.meetings.isEmpty {
+                            MeetingStrip(rows: t.meetings, width: width)
+                                .padding(.bottom, 40)
+                        }
+                        HStack(alignment: .top, spacing: 64) {
+                            WrittenToday(day: t.date).frame(maxWidth: .infinity, alignment: .leading)
+                            ToDoList(today: t).frame(width: 260, alignment: .leading)
                         }
                     }
-                    .padding(EdgeInsets(top: 28, leading: 40, bottom: 28, trailing: 72))
+                    .frame(width: width, alignment: .leading)
+                    .padding(.top, 44).padding(.bottom, 60)
+                    .frame(maxWidth: .infinity)
                 }
-                CommandBar().padding(EdgeInsets(top: 0, leading: 40, bottom: 22, trailing: 72))
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .font(Theme.sans(14))
         .monospacedDigit()
     }
 
-    func header(_ t: Today) -> some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(t.dayLabel).font(Theme.sans(13)).foregroundStyle(Theme.bark)
-                Text(t.beforeYouGo ? "Before you go" : "Today").font(Theme.sans(30, .bold)).tracking(-0.6)
+    static func dayTitle(_ d: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEEE, MMMM d"
+        return f.string(from: d)
+    }
+}
+
+// MARK: - Meeting cards
+
+struct MeetingStrip: View {
+    var rows: [Today.MeetingRow]
+    var width: CGFloat
+
+    static let colors: [Color] = [Theme.pink, Theme.moss, Theme.blue, Theme.orange]
+
+    var body: some View {
+        let cardWidth = (width - 32 - 14 * 3) / 4
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                    MeetingCard(row: r, color: Self.colors[i % Self.colors.count]).frame(width: cardWidth)
+                }
             }
-            Spacer()
-            Text([Today.clock(t.now), t.nextMeetingLabel].compactMap { $0 }.joined(separator: " · "))
-                .font(Theme.sans(13)).foregroundStyle(Theme.bark)
-                .accessibilityIdentifier("today-clock")
+            .padding(16)
         }
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.well))
+    }
+}
+
+struct MeetingCard: View {
+    @EnvironmentObject var model: AppModel
+    var row: Today.MeetingRow
+    var color: Color
+    @State private var hover = false
+
+    var body: some View {
+        Button { model.openMeetingNote(row.meeting.id) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    CalendarGlyph(color: color)
+                    Spacer()
+                    badge
+                }
+                Text(row.meeting.title).font(Theme.sans(15, .medium)).lineSpacing(2).lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, 12)
+                Text(Today.clock(row.meeting.start)).font(Theme.sans(12)).foregroundStyle(Theme.bark).padding(.top, 3)
+                Text(bodyText).font(Theme.sans(12)).foregroundStyle(Theme.ink2).lineSpacing(4)
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, 12)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                Spacer(minLength: 0)
+            }
+            .padding(EdgeInsets(top: 16, leading: 16, bottom: 0, trailing: 16))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 176, alignment: .top)
+            .clipped()
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.paper)
+                .shadow(color: .black.opacity(0.03), radius: 1, y: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(hover ? Theme.border : Theme.cardRing))
+            .opacity(row.state == .done ? 0.55 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(row.meeting.hasNotes ? "Open the meeting note" : "Start a meeting note")
+        .accessibilityIdentifier("meeting-\(row.meeting.title)")
+    }
+
+    @ViewBuilder var badge: some View {
+        if row.meeting.hasNotes {
+            HStack(spacing: 4) {
+                Image(systemName: "doc").font(.system(size: 10))
+                Text("note")
+            }
+            .font(Theme.sans(12)).foregroundStyle(Theme.bark)
+        } else if row.state == .next || row.state == .now {
+            Text(row.state == .now ? "now" : row.status.replacingOccurrences(of: " min", with: "m"))
+                .font(Theme.sans(12)).foregroundStyle(Theme.moss)
+        }
+    }
+
+    /// The meeting note if you took one; otherwise what you last noted about it; otherwise who is coming.
+    var bodyText: String {
+        if row.meeting.hasNotes, let n = model.moss?.index.note(id: row.meeting.id) {
+            let t = Self.flatten(n.body)
+            if !t.isEmpty { return t }
+        }
+        if let m = row.memory, m.hasPrefix("Last noted"), let r = m.range(of: ": ") { return String(m[r.upperBound...]) }
+        return row.people.map(\.name).joined(separator: ", ")
+    }
+
+    static func flatten(_ body: String) -> String {
+        body.split(separator: "\n").map { line -> String in
+            var t = line.trimmingCharacters(in: .whitespaces)
+            for marker in ["- [ ] ", "- [x] ", "[] ", "[ ] ", "- ", "* ", "> ", "# ", "## ", "### "] where t.hasPrefix(marker) { t.removeFirst(marker.count) }
+            return t
+        }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+    }
+}
+
+struct CalendarGlyph: View {
+    var color: Color
+    var size: CGFloat = 15
+    var body: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: size * 0.17).stroke(color, lineWidth: 1.5)
+            Rectangle().fill(color).frame(height: 1.5).padding(.top, size * 0.23)
+        }
+        .frame(width: size * 0.73, height: size * 0.7)
+        .frame(width: size, height: size)
+    }
+}
+
+// MARK: - Written today
+
+struct WrittenToday: View {
+    @EnvironmentObject var model: AppModel
+    var day: Date
+    @State private var draft = ""
+    @FocusState private var jotFocused: Bool
+
+    struct Item: Identifiable {
+        var id: String
+        var kind: NoteKind
+        var text: String
+        var time: Date
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Written today").font(Theme.sans(15, .medium)).padding(.bottom, 10)
+            if model.inlineJotOpen {
+                HStack(spacing: 12) {
+                    icon(.jot)
+                    TextField("", text: $draft, prompt: Text("Jot something").foregroundStyle(Theme.syntax))
+                        .textFieldStyle(.plain)
+                        .focused($jotFocused)
+                        .onSubmit(save)
+                        .onExitCommand { draft = ""; model.inlineJotOpen = false }
+                        .accessibilityIdentifier("jot-field")
+                }
+                .padding(.vertical, 8)
+                .onAppear {
+                    DispatchQueue.main.async { jotFocused = true }
+                    #if DEBUG
+                    // MOSS_INLINE_JOT="text": type it into the inline jot line and press Return (screenshot and test hook).
+                    if let t = ProcessInfo.processInfo.environment["MOSS_INLINE_JOT"] {
+                        draft = t
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { save() }
+                    }
+                    #endif
+                }
+            }
+            ForEach(items) { item in
+                Button { model.openNote(item.id) } label: {
+                    HStack(spacing: 12) {
+                        icon(item.kind)
+                        Text(item.text).fontWeight(item.kind == .jot ? .regular : .medium)
+                            .lineLimit(1).truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Today.clock(item.time)).font(Theme.sans(12)).foregroundStyle(Theme.bark)
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .onChange(of: model.inlineJotOpen) { _, open in if open { jotFocused = true } }
+    }
+
+    func save() {
+        let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        model.inlineJotOpen = false
+        guard !t.isEmpty else { return }
+        Task { _ = await model.jot(t) }
+    }
+
+    @ViewBuilder func icon(_ kind: NoteKind) -> some View {
+        Group {
+            switch kind {
+            case .jot: Circle().fill(Theme.orange).frame(width: 6, height: 6)
+            case .meeting: CalendarGlyph(color: Theme.moss, size: 14)
+            default: Image(systemName: "doc").font(.system(size: 12)).foregroundStyle(Theme.blue)
+            }
+        }
+        .frame(width: 16)
+    }
+
+    /// Every note created or changed today and every jot, newest first.
+    var items: [Item] {
+        _ = model.revision
+        guard let idx = model.moss?.index else { return [] }
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: day)
+        let end = cal.date(byAdding: .day, value: 1, to: start)!
+        func inDay(_ d: Date) -> Bool { d >= start && d < end }
+        return idx.notes(sortBy: "modified", limit: 2000)
+            .filter { [.jot, .note, .meeting].contains($0.kind) && (inDay($0.created) || inDay($0.modified)) }
+            // A meeting counts once you have written in it; the calendar entry alone is not writing.
+            .filter { $0.kind != .meeting || !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { n -> Item in
+                let time = inDay(n.modified) && n.kind != .jot ? n.modified : n.created
+                var text = n.kind == .jot ? MeetingCard.flatten(n.body) : n.title
+                for marker in ["[] ", "[ ] ", "[x] "] where text.hasPrefix(marker) { text.removeFirst(marker.count) }
+                return Item(id: n.id, kind: n.kind, text: text.isEmpty ? n.title : text, time: time)
+            }
+            .sorted { $0.time > $1.time }
+    }
+}
+
+// MARK: - To do
+
+struct ToDoList: View {
+    @EnvironmentObject var model: AppModel
+    var today: Today
+
+    struct Item: Identifiable { var id: String { p.id }; var p: Promise; var done: Bool }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("To do").font(Theme.sans(15, .medium)).padding(.bottom, 10)
+            ForEach(items) { item in
+                Button {
+                    Task { await model.run(item.done ? "promise.reopen" : "promise.done", ["id": .string(item.p.id)], toastOnSuccess: true) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Circle().strokeBorder(item.done ? Theme.moss : Theme.ring, lineWidth: 1.5)
+                            .background(Circle().fill(item.done ? Theme.moss : Color.clear))
+                            .frame(width: 14, height: 14)
+                        Text(Self.clean(item.p.text))
+                            .foregroundStyle(item.done ? Theme.syntax : Theme.stone)
+                            .strikethrough(item.done)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(when(item.p)).font(Theme.sans(12)).foregroundStyle(Theme.bark)
+                    }
+                    .padding(.vertical, 7)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Open note") { model.openNote(item.p.noteID) }
+                    Button("Snooze") { Task { await model.run("promise.snooze", ["id": .string(item.p.id)], toastOnSuccess: true) } }
+                }
+            }
+        }
+    }
+
+    var items: [Item] {
+        _ = model.revision
+        let open = today.promises.flatMap(\.items).filter { $0.status != .suggested }
+        let start = Calendar.current.startOfDay(for: today.date)
+        let done = (model.moss?.index.promises(status: [.done]) ?? []).filter { ($0.completed ?? .distantPast) >= start }
+        return open.map { Item(p: $0, done: false) } + done.map { Item(p: $0, done: true) }
+    }
+
+    func when(_ p: Promise) -> String {
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: today.date)
+        guard let due = p.due else { return Today.bucket(for: p, now: today.now) == .today ? "Today" : "" }
+        if due < cal.date(byAdding: .day, value: 1, to: start)! { return "Today" }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = due < cal.date(byAdding: .day, value: 7, to: start)! ? "EEE" : "MMM d"
+        return f.string(from: due)
+    }
+
+    /// Display only: drop the checkbox, #tags and @ signs. The file is untouched.
+    static func clean(_ text: String) -> String {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        for marker in ["- [ ] ", "- [x] ", "[] ", "[ ] ", "- "] where t.hasPrefix(marker) { t.removeFirst(marker.count) }
+        let words = t.split(separator: " ").filter { !$0.hasPrefix("#") }.map { w -> String in
+            w.hasPrefix("@") ? String(w.dropFirst()).capitalized : String(w)
+        }
+        let out = words.joined(separator: " ")
+        return out.prefix(1).uppercased() + out.dropFirst()
     }
 }
 

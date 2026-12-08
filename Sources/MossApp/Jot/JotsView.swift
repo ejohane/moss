@@ -15,7 +15,7 @@ struct JotsView: View {
                     Text("Jots").font(Theme.sans(30, .bold)).tracking(-0.6)
                     Text("Filed by Moss · undo any time").font(Theme.sans(12)).foregroundStyle(Theme.bark).padding(.bottom, 6).padding(.leading, 6)
                     Spacer()
-                    Button("New jot  ⌘J") { model.newJot() }.buttonStyle(QuietButton())
+                    Button("Jot  ⌘J") { model.startJot() }.buttonStyle(QuietButton())
                 }
                 .padding(.bottom, 28)
 

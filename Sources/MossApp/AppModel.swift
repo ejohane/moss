@@ -82,6 +82,8 @@ final class AppModel: ObservableObject {
         // Test and screenshot hooks: MOSS_START_MODE=today|jot|write, MOSS_OPEN_NOTE=<id or path>, MOSS_ROUTE=people|topics|writing|activity|jots
         if let m = env["MOSS_START_MODE"].flatMap({ Mode(rawValue: $0.capitalized) }) { if m == .jot { newJot() } else { mode = m } }
         if env["MOSS_ZEN"] == "1" { zen = true }
+        if env["MOSS_JOT_OPEN"] == "1" { inlineJotOpen = true }
+        loadPinned()
         if let n = env["MOSS_OPEN_NOTE"], let moss, let note = moss.index.note(id: n) ?? moss.index.note(path: n) { openNote(note.id) }
         switch env["MOSS_ROUTE"] {
         case "people": route = .people
@@ -106,6 +108,7 @@ final class AppModel: ObservableObject {
             // Pick up edits made while Moss was closed.
             Task.detached { try? m.index.reindex(); await MainActor.run { self.refresh() } }
             refresh()
+            loadPinned()
             minuteTimer?.invalidate()
             let t = Timer(fire: Date().addingTimeInterval(60 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)), interval: 60, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.tick() }
@@ -194,7 +197,7 @@ final class AppModel: ObservableObject {
 
     func jot(_ text: String) async -> String? {
         guard let o = await run("jot.create", ["text": .string(text)]), let id = o.result.output["id"]?.string else { return nil }
-        showToast("Saved to today, as typed", logID: o.entry?.id)
+        showToast("Jotted", logID: o.entry?.id)
         garden("tend-\(id)") { g in
             let entries = await g.tend(noteID: id)
             if let first = entries.first {
@@ -251,6 +254,33 @@ final class AppModel: ObservableObject {
         route = nil
         mode = .jot
         zen = true
+    }
+
+    /// Today's inline jot line under "Written today" (the Jot button, ⌘J).
+    @Published var inlineJotOpen = false
+
+    func startJot() {
+        goToday()
+        inlineJotOpen = true
+    }
+
+    // MARK: pinned notes (a per-folder preference, never written into the notes)
+
+    @Published var pinned: [String] = []
+
+    private var pinnedKey: String { "pinned:" + (vaultPath ?? "") }
+
+    func loadPinned() {
+        if let env = ProcessInfo.processInfo.environment["MOSS_PINNED"], let moss {
+            pinned = env.split(separator: ",").compactMap { p in (moss.index.note(path: String(p)) ?? moss.index.note(id: String(p)))?.id }
+            return
+        }
+        pinned = Self.defaults.stringArray(forKey: pinnedKey) ?? []
+    }
+
+    func togglePin(_ id: String) {
+        if let i = pinned.firstIndex(of: id) { pinned.remove(at: i) } else { pinned.append(id) }
+        Self.defaults.set(pinned, forKey: pinnedKey)
     }
 
     func goToday() {

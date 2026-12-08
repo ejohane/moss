@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = Theme.NS.paper
+        window.backgroundColor = Theme.NS.sidebar
         window.isMovableByWindowBackground = true
         window.title = "Moss"
         window.minSize = NSSize(width: 900, height: 600)
@@ -78,7 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appItem = NSMenuItem(); appItem.submenu = app; main.addItem(appItem)
 
         let file = NSMenu(title: "File")
-        file.addItem(item("New Jot", #selector(newJot), "j", target: self))
+        file.addItem(item("Jot", #selector(startJot), "j", target: self))
+        file.addItem(item("Jot on a Blank Page", #selector(newJot), "j", [.command, .option], target: self))
         file.addItem(item("New Note", #selector(newNote), "n", target: self))
         file.addItem(item("Jot Line…", #selector(showJot), "j", [.command, .shift], target: self))
         file.addItem(item("Quick Open…", #selector(quickOpen), "k", target: self))
@@ -147,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func showJots() { model.go(.jots) }
     @objc func showWrite() { model.go(.writing) }
     @objc func showActivity() { model.go(.activity) }
+    @objc func startJot() { window.makeKeyAndOrderFront(nil); model.startJot() }
     @objc func newJot() { window.makeKeyAndOrderFront(nil); model.newJot() }
     /// ⌘⇧F: zen in a note (hides the sidebar, Focus on). On Today or a list, opens a new jot in zen.
     @objc func toggleFocus() {

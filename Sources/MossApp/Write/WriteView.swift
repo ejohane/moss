@@ -115,16 +115,9 @@ struct WriteFooter: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Wordmark(size: 14)
-                Text(editor.note?.path ?? "").font(Theme.mono(12)).foregroundStyle(Theme.bark).lineLimit(1).truncationMode(.middle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text("AI never edits your text unless you ask")
-                .font(Theme.sans(12)).foregroundStyle(Theme.bark).lineLimit(1)
-                .fixedSize()
-            Text(stats).font(Theme.mono(12)).foregroundStyle(Theme.bark)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            Spacer()
+            Text(stats).font(Theme.sans(12)).foregroundStyle(Theme.bark)
+                .help(editor.note?.path ?? "")
         }
         .padding(.horizontal, 24)
         .frame(height: 44)

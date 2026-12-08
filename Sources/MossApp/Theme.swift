@@ -2,27 +2,43 @@ import SwiftUI
 import AppKit
 import CoreText
 
-/// Paper and ink, one moss green. Stone is your words; moss is anything the app wrote or did; lichen is a selection.
+/// Quiet: a gray sidebar, a white page, near-black text in two weights. Color only in small icons.
+/// "paper" is the page (white); "stone" is text; "moss" is the one green.
 enum Theme {
-    static let paper = Color(hex: 0xF8F7F3)
-    static let stone = Color(hex: 0x1E211C)
-    static let moss = Color(hex: 0x4F6B3A)
-    static let lichen = Color(hex: 0xDDE3D0)
-    static let bark = Color(hex: 0x8A8880)
-    static let ink2 = Color(hex: 0x55584F)
-    static let ink3 = Color(hex: 0x4A4A4F)
-    static let rule = Color(hex: 0xECEAE3)
-    static let border = Color(hex: 0xDDDBD3)
-    static let syntax = Color(hex: 0xB8B5AC)
+    static let paper = Color.white
+    static let stone = Color(hex: 0x1A1A1A)
+    static let moss = Color(hex: 0x3F7D4E)
+    static let lichen = Color(hex: 0xE3EEE5)
+    static let bark = Color(hex: 0x737373)
+    static let ink2 = Color(hex: 0x6B6B6B)
+    static let ink3 = Color(hex: 0x4A4A4A)
+    static let rule = Color(hex: 0xF0F0EE)
+    static let border = Color(hex: 0xE6E6E4)
+    static let syntax = Color(hex: 0xA3A3A3)
+
+    // Shell
+    static let sidebar = Color(hex: 0xF4F4F3)
+    static let selected = Color(hex: 0xE8E8E6)
+    static let paneRing = Color(hex: 0xE8E8E6)
+    static let well = Color(hex: 0xFAFAF9)
+    static let cardRing = Color(hex: 0xEDEDEB)
+    static let field = Color(hex: 0xF6F6F5)
+    static let ring = Color(hex: 0xC4C4C2)
+
+    // Icon colors (icons only)
+    static let blue = Color(hex: 0x4A6CF7)
+    static let orange = Color(hex: 0xE8743B)
+    static let pink = Color(hex: 0xD9577B)
 
     enum NS {
-        static let paper = NSColor(hex: 0xF8F7F3)
-        static let stone = NSColor(hex: 0x1E211C)
-        static let moss = NSColor(hex: 0x4F6B3A)
-        static let lichen = NSColor(hex: 0xDDE3D0)
-        static let bark = NSColor(hex: 0x8A8880)
-        static let syntax = NSColor(hex: 0xB8B5AC)
-        static let dim = NSColor(hex: 0xB8B5AC)
+        static let paper = NSColor.white
+        static let sidebar = NSColor(hex: 0xF4F4F3)
+        static let stone = NSColor(hex: 0x1A1A1A)
+        static let moss = NSColor(hex: 0x3F7D4E)
+        static let lichen = NSColor(hex: 0xE3EEE5)
+        static let bark = NSColor(hex: 0x737373)
+        static let syntax = NSColor(hex: 0xA3A3A3)
+        static let dim = NSColor(hex: 0xA3A3A3)
     }
 
     static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
@@ -124,7 +140,7 @@ struct QuietButton: ButtonStyle {
     var filled = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.sans(13, filled ? .semibold : .regular))
+            .font(Theme.sans(13, filled ? .medium : .regular))
             .foregroundStyle(filled ? Theme.paper : Theme.ink3)
             .padding(.horizontal, 14).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 6).fill(filled ? Theme.moss : Color.clear))
