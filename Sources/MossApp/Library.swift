@@ -232,7 +232,7 @@ struct QuickOpenView: View {
         }
         for s in moss.specs where !s.hidden && s.actors.contains(.you) {
             let sc = q.isEmpty ? 0 : Fuzzy.score(q, s.name)
-            if sc > 0 { out.append((Item(id: "c" + s.name, title: "/" + s.name, detail: s.summary, kind: "command", action: { model.mode = .today; model.route = nil }), sc)) }
+            if sc > 0 { out.append((Item(id: "c" + s.name, title: "/" + s.name, detail: s.summary, kind: "command", action: { model.goToday() }), sc)) }
         }
         return out.sorted { $0.1 > $1.1 }.prefix(14).map(\.0)
     }

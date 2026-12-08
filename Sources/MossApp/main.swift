@@ -78,8 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appItem = NSMenuItem(); appItem.submenu = app; main.addItem(appItem)
 
         let file = NSMenu(title: "File")
+        file.addItem(item("New Jot", #selector(newJot), "j", target: self))
         file.addItem(item("New Note", #selector(newNote), "n", target: self))
-        file.addItem(item("Jot…", #selector(showJot), "j", [.command, .shift], target: self))
+        file.addItem(item("Jot Line…", #selector(showJot), "j", [.command, .shift], target: self))
         file.addItem(item("Quick Open…", #selector(quickOpen), "k", target: self))
         file.addItem(.separator())
         file.addItem(item("Import Meetings from Screenshot…", #selector(importScreenshot), "i", [.command, .shift], target: self))
@@ -104,10 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = NSMenu(title: "View")
         view.addItem(item("Today", #selector(showToday), "0", target: self))
         view.addItem(item("Jots", #selector(showJots), "1", target: self))
-        view.addItem(item("Write", #selector(showWrite), "2", target: self))
+        view.addItem(item("Notes", #selector(showWrite), "2", target: self))
         view.addItem(.separator())
         view.addItem(item("Activity", #selector(showActivity), "l", [.command, .shift], target: self))
-        view.addItem(item("Toggle Focus", #selector(toggleFocus), "f", [.command, .shift], target: self))
+        view.addItem(item("Zen", #selector(toggleFocus), "f", [.command, .shift], target: self))
         let viewItem = NSMenuItem(); viewItem.submenu = view; main.addItem(viewItem)
 
         let window = NSMenu(title: "Window")
@@ -142,11 +143,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func newNote() { window.makeKeyAndOrderFront(nil); Task { await model.newNote() } }
     @objc func showJot() { jotPanel.show() }
     @objc func quickOpen() { window.makeKeyAndOrderFront(nil); model.showQuickOpen = true }
-    @objc func showToday() { model.mode = .today; model.route = nil }
-    @objc func showJots() { model.mode = .jot; model.route = nil }
-    @objc func showWrite() { model.mode = .write; model.route = nil }
-    @objc func showActivity() { model.route = .activity; model.mode = .today }
-    @objc func toggleFocus() { NotificationCenter.default.post(name: .mossToggleFocus, object: nil) }
+    @objc func showToday() { model.goToday() }
+    @objc func showJots() { model.go(.jots) }
+    @objc func showWrite() { model.go(.writing) }
+    @objc func showActivity() { model.go(.activity) }
+    @objc func newJot() { window.makeKeyAndOrderFront(nil); model.newJot() }
+    /// ⌘⇧F: zen in a note (hides the sidebar, Focus on). On Today or a list, opens a new jot in zen.
+    @objc func toggleFocus() {
+        if model.route == nil && model.mode == .write { model.zen.toggle() }
+        else if model.mode == .jot { model.goToday() }
+        else { model.newJot() }
+    }
     @objc func undoMoss() { Task { await model.undoLastAI() } }
     @objc func revealFolder() { if let p = model.vaultPath { NSWorkspace.shared.open(URL(fileURLWithPath: p)) } }
     @objc func chooseFolder() { if let url = FolderPicker.choose() { model.open(url) } }

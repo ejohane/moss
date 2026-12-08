@@ -188,7 +188,7 @@ struct JotsTodaySection: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionLabel(text: "jots today")
                 Spacer()
-                Button("all jots") { model.mode = .jot; model.route = nil }.buttonStyle(.plain).font(Theme.sans(12)).foregroundStyle(Theme.bark)
+                Button("all jots") { model.go(.jots) }.buttonStyle(.plain).font(Theme.sans(12)).foregroundStyle(Theme.bark)
             }
             if jots.isEmpty {
                 Text("Nothing yet. Type below, or press ⌥Space from any app.").font(Theme.sans(14)).foregroundStyle(Theme.bark)

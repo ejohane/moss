@@ -2,6 +2,7 @@ import SwiftUI
 import MossCore
 
 enum Mode: String, CaseIterable, Identifiable {
+    /// today: the home page. jot: a new jot on a blank page. write: a note open in the editor.
     case today = "Today", jot = "Jot", write = "Write"
     var id: String { rawValue }
 }
@@ -31,6 +32,14 @@ final class AppModel: ObservableObject {
     @Published var importDrafts: ImportDrafts?
     @Published var aiLabel = "off"
     @Published var focusChromeHidden = false
+    /// Zen: the sidebar and top bar go away and Focus dims everything but the current paragraph.
+    @Published var zen = false {
+        didSet {
+            guard zen != oldValue else { return }
+            WriteSession.shared.focus = zen ? .paragraph : .off
+            if !zen { focusChromeHidden = false }
+        }
+    }
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -71,7 +80,8 @@ final class AppModel: ObservableObject {
             open(URL(fileURLWithPath: (v as NSString).expandingTildeInPath), remember: false)
         } else if let path = vaultPath, FileManager.default.fileExists(atPath: path) { open(URL(fileURLWithPath: path)) }
         // Test and screenshot hooks: MOSS_START_MODE=today|jot|write, MOSS_OPEN_NOTE=<id or path>, MOSS_ROUTE=people|topics|writing|activity|jots
-        if let m = env["MOSS_START_MODE"].flatMap({ Mode(rawValue: $0.capitalized) }) { mode = m }
+        if let m = env["MOSS_START_MODE"].flatMap({ Mode(rawValue: $0.capitalized) }) { if m == .jot { newJot() } else { mode = m } }
+        if env["MOSS_ZEN"] == "1" { zen = true }
         if let n = env["MOSS_OPEN_NOTE"], let moss, let note = moss.index.note(id: n) ?? moss.index.note(path: n) { openNote(note.id) }
         switch env["MOSS_ROUTE"] {
         case "people": route = .people
@@ -232,7 +242,26 @@ final class AppModel: ObservableObject {
 
     func openNote(_ id: String) {
         openNoteID = id
+        route = nil
         mode = .write
+    }
+
+    /// A blank page in zen. ⌘Return saves it as a jot.
+    func newJot() {
+        route = nil
+        mode = .jot
+        zen = true
+    }
+
+    func goToday() {
+        route = nil
+        mode = .today
+        zen = false
+    }
+
+    func go(_ r: LibraryRoute) {
+        route = r
+        zen = false
     }
 
     func openMeetingNote(_ meetingID: String) {

@@ -10,13 +10,15 @@ struct RootView: View {
             if model.moss == nil {
                 OnboardingView()
             } else {
-                VStack(spacing: 0) {
-                    TopBar()
-                        .opacity(model.focusChromeHidden ? 0 : 1)
-                    HStack(spacing: 0) {
-                        if !(model.mode == .write && model.route == nil) {
-                            Sidebar().frame(width: 220)
-                        }
+                HStack(spacing: 0) {
+                    if !model.zen {
+                        Sidebar().frame(width: 220)
+                            .padding(.top, 52)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
+                    }
+                    VStack(spacing: 0) {
+                        TopBar()
+                            .opacity(model.focusChromeHidden ? 0 : 1)
                         content.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
@@ -26,6 +28,7 @@ struct RootView: View {
         .tint(Theme.moss)
         .animation(.easeOut(duration: 0.18), value: model.toast)
         .animation(.easeOut(duration: 0.25), value: model.focusChromeHidden)
+        .animation(.easeInOut(duration: 0.22), value: model.zen)
         .foregroundStyle(Theme.stone)
         .sheet(isPresented: $model.showQuickOpen) { QuickOpenView().environmentObject(model) }
         .sheet(item: $model.importDrafts) { d in ImportPreviewView(drafts: d).environmentObject(model) }
@@ -38,7 +41,7 @@ struct RootView: View {
         } else {
             switch model.mode {
             case .today: TodayView()
-            case .jot: JotsView()
+            case .jot: JotCaptureView()
             case .write: WriteHome()
             }
         }
@@ -61,33 +64,37 @@ struct RootView: View {
     }
 }
 
+/// No mode tabs: Today and the sidebar drive everything. The bar only carries the note's own controls.
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
-        HStack {
-            Spacer().frame(width: 216)
+        HStack(spacing: 10) {
             Spacer()
-            HStack(spacing: 4) {
-                ForEach(Mode.allCases) { m in
-                    Button { model.mode = m; model.route = nil } label: {
-                        Text(m.rawValue)
-                            .font(Theme.sans(13, model.mode == m && model.route == nil ? .semibold : .regular))
-                            .foregroundStyle(model.mode == m && model.route == nil ? Theme.stone : Theme.bark)
-                            .padding(.horizontal, 12).padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("mode-\(m.rawValue)")
-                }
+            if model.route == nil && model.mode != .today {
+                if model.mode == .write && model.zen { WriteToolbarAccessory() }
+                ZenButton()
             }
-            Spacer()
-            HStack(spacing: 10) {
-                if model.mode == .write && model.route == nil { WriteToolbarAccessory() }
-            }
-            .frame(width: 216, alignment: .trailing)
         }
         .padding(.horizontal, 16)
         .frame(height: 52)
+    }
+}
+
+struct ZenButton: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        let capture = model.mode == .jot
+        Button { capture ? model.goToday() : model.zen.toggle() } label: {
+            Text(capture ? "Leave" : (model.zen ? "Leave zen" : "Zen"))
+                .font(Theme.sans(12, .medium))
+                .foregroundStyle(Theme.ink3)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(capture ? "Leave without saving (Esc)" : "Zen (⌘⇧F): hide everything but the text")
+        .accessibilityIdentifier("zen")
     }
 }
 
@@ -98,19 +105,33 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 26) {
             Wordmark()
             VStack(alignment: .leading, spacing: 9) {
-                nav("Today", active: model.route == nil && model.mode == .today) { model.route = nil; model.mode = .today }
+                nav("Today", active: model.route == nil && model.mode == .today) { model.goToday() }
                 HStack {
-                    nav("Jots", active: model.route == nil && model.mode == .jot) { model.route = nil; model.mode = .jot }
+                    nav("Jots", active: model.route == .jots) { model.go(.jots) }
                     Spacer()
                     Text("\(model.jotCount)").font(Theme.sans(12)).foregroundStyle(Theme.bark)
                 }
-                nav("People", active: model.route == .people) { model.route = .people }
-                nav("Projects", active: model.route == .topics) { model.route = .topics }
-                nav("Writing", active: model.route == .writing) { model.route = .writing }
-                nav("Activity", active: model.route == .activity) { model.route = .activity }
+                nav("Notes", active: model.route == .writing) { model.go(.writing) }
+                nav("People", active: model.route == .people) { model.go(.people) }
+                nav("Projects", active: model.route == .topics) { model.go(.topics) }
+                nav("Activity", active: model.route == .activity) { model.go(.activity) }
             }
+            HStack(spacing: 8) {
+                Button { model.newJot() } label: { Label("Jot", systemImage: "pencil.line") }
+                    .help("New jot (⌘J)")
+                Button { Task { await model.newNote() } } label: { Label("Note", systemImage: "square.and.pencil") }
+                    .help("New note (⌘N)")
+            }
+            .buttonStyle(QuietButton())
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
+                    let recent = recentNotes
+                    if !recent.isEmpty {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text("recent").font(Theme.sans(11)).foregroundStyle(Theme.bark)
+                            ForEach(recent) { n in noteLink(n) }
+                        }
+                    }
                     if !model.people.isEmpty {
                         VStack(alignment: .leading, spacing: 9) {
                             Text("people").font(Theme.sans(11)).foregroundStyle(Theme.bark)
@@ -140,6 +161,20 @@ struct Sidebar: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
+    var recentNotes: [Note] {
+        _ = model.revision
+        return model.moss?.index.notes(kind: .note, sortBy: "modified", limit: 6) ?? []
+    }
+
+    func noteLink(_ n: Note) -> some View {
+        let open = model.route == nil && model.mode == .write && model.openNoteID == n.id
+        return Button { model.openNote(n.id) } label: {
+            Text(n.title).foregroundStyle(open ? Theme.stone : (n.author == .you ? Theme.ink3 : Theme.moss))
+                .fontWeight(open ? .semibold : .regular)
+                .lineLimit(1)
+        }.buttonStyle(.plain)
+    }
+
     var shortPath: String { (model.vaultPath ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
     func nav(_ title: String, active: Bool, _ action: @escaping () -> Void) -> some View {
@@ -149,7 +184,7 @@ struct Sidebar: View {
     }
 
     func entityLink(_ e: Entity) -> some View {
-        Button { model.route = .entity(e.id) } label: {
+        Button { model.go(.entity(e.id)) } label: {
             Text(e.name).foregroundStyle(model.route == .entity(e.id) ? Theme.stone : (e.author == .you ? Theme.ink3 : Theme.moss))
                 .fontWeight(model.route == .entity(e.id) ? .semibold : .regular)
                 .lineLimit(1)

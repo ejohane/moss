@@ -239,6 +239,8 @@ final class JotTextView: NSTextView {
     var onImage: ((Data) -> Void)?
     var onHeight: ((CGFloat) -> Void)?
     var maxHeight: CGFloat = 260
+    /// Page mode (new jot in zen): Return is a newline and ⌘Return saves the jot.
+    var pageMode = false
 
     private static let imageTypes: [NSPasteboard.PasteboardType] = [.png, .tiff, NSPasteboard.PasteboardType("public.jpeg"), NSPasteboard.PasteboardType("public.heic")]
     private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "tiff", "tif", "gif"]
@@ -300,6 +302,10 @@ final class JotTextView: NSTextView {
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch event.keyCode {
         case 36, 76: // return, enter
+            if pageMode {
+                if mods.contains(.command) { onSubmit?(); return }
+                super.keyDown(with: event); return
+            }
             if mods.contains(.command) { onSubmitAndOpen?(); return }
             if mods.contains(.shift) || mods.contains(.option) { insertNewlineIgnoringFieldEditor(nil); return }
             if hasMarkedText() { super.keyDown(with: event); return }
@@ -315,7 +321,7 @@ final class JotTextView: NSTextView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if mods == .command, event.keyCode == 36 || event.keyCode == 76 { onSubmitAndOpen?(); return true }
+        if mods == .command, event.keyCode == 36 || event.keyCode == 76 { pageMode ? onSubmit?() : onSubmitAndOpen?(); return true }
         guard mods == .command || mods == [.command, .shift], let c = event.charactersIgnoringModifiers?.lowercased() else {
             return super.performKeyEquivalent(with: event)
         }
@@ -369,6 +375,8 @@ struct JotInput: NSViewRepresentable {
     @ObservedObject var composer: JotComposer
     var fontSize: CGFloat = 20
     var autofocus = false
+    /// Page mode: IBM Plex Mono like Write, Return makes a new line, ⌘Return saves, no height cap.
+    var page = false
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
@@ -378,6 +386,18 @@ struct JotInput: NSViewRepresentable {
         scroll.hasHorizontalScroller = false
         scroll.verticalScrollElasticity = .none
         let tv = JotTextView.make(fontSize: fontSize)
+        if page {
+            tv.pageMode = true
+            tv.maxHeight = .greatestFiniteMagnitude
+            let para = NSMutableParagraphStyle()
+            para.lineHeightMultiple = 1.5
+            let f = Theme.monoNS(fontSize)
+            tv.font = f
+            tv.defaultParagraphStyle = para
+            tv.typingAttributes = [.font: f, .foregroundColor: Theme.NS.stone, .paragraphStyle: para]
+            tv.insertionPointColor = Theme.NS.moss
+            tv.isContinuousSpellCheckingEnabled = true
+        }
         tv.delegate = context.coordinator
         tv.string = composer.text
         let c = composer

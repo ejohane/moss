@@ -25,9 +25,7 @@ final class WriteSession: ObservableObject {
     private var observer: NSObjectProtocol?
 
     private init() {
-        observer = NotificationCenter.default.addObserver(forName: .mossToggleFocus, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { WriteSession.shared.cycleFocus() }
-        }
+        // ⌘⇧F is Zen now (AppDelegate.toggleFocus); the Focus button in zen still cycles Paragraph → Sentence → Off.
     }
 
     func cycleFocus() { focus = focus.next }

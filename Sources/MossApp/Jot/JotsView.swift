@@ -1,10 +1,9 @@
 import SwiftUI
 import MossCore
 
-/// Jot mode: the jot line, then every jot by day, newest first, with what Moss filed it under.
+/// Every jot by day, newest first, with what Moss filed it under. New jots start from ⌘J or ⌥Space.
 struct JotsView: View {
     @EnvironmentObject var model: AppModel
-    @StateObject private var composer = JotComposer()
     @State private var groups: [JotDay] = []
     @State private var days = 14
     @State private var hasMore = false
@@ -12,14 +11,13 @@ struct JotsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionLabel(text: "today's jots")
+                HStack(alignment: .bottom) {
+                    Text("Jots").font(Theme.sans(30, .bold)).tracking(-0.6)
+                    Text("Filed by Moss · undo any time").font(Theme.sans(12)).foregroundStyle(Theme.bark).padding(.bottom, 6).padding(.leading, 6)
                     Spacer()
-                    Text("Filed by Moss · undo any time").font(Theme.sans(12)).foregroundStyle(Theme.bark)
+                    Button("New jot  ⌘J") { model.newJot() }.buttonStyle(QuietButton())
                 }
-                .padding(.bottom, 14)
-
-                inlineField.padding(.bottom, 36)
+                .padding(.bottom, 28)
 
                 if groups.isEmpty {
                     Text("Nothing jotted yet. Press ⌥Space from any app, type, Return.")
@@ -40,40 +38,16 @@ struct JotsView: View {
                         .onAppear { days += 14 }
                 }
             }
-            .frame(maxWidth: 760, alignment: .leading)
-            .padding(.horizontal, 40)
-            .padding(.top, 36)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 80)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
         .onAppear {
-            composer.model = model
             load()
         }
-        .onChange(of: model.revision) { load(); composer.invalidateEntities() }
+        .onChange(of: model.revision) { load() }
         .onChange(of: days) { load() }
-    }
-
-    private var inlineField: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "pencil.line")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.moss)
-                    .frame(width: 18, height: 22)
-                ZStack(alignment: .topLeading) {
-                    if composer.text.isEmpty {
-                        Text("What's on your mind?").font(Theme.sans(17)).foregroundStyle(Theme.syntax).allowsHitTesting(false)
-                    }
-                    JotInput(composer: composer, fontSize: 17, autofocus: true)
-                        .frame(height: composer.textHeight)
-                }
-            }
-            .padding(.vertical, 12)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
-            JotChipsRow(chips: composer.chips).padding(.leading, 30)
-        }
     }
 
     // MARK: data
